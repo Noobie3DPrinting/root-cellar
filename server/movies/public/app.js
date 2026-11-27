@@ -6,7 +6,7 @@ const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v === n
 const norm = s => String(s || '').replace(/[‘’']/g, '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(the|a|an) /, '');
 const sortKey = t => String(t || '').toLowerCase().replace(/^(the|a|an)\s+/, '').replace(/[^a-z0-9 ]/g, '');
 const small = u => (u || '').replace('/t/p/w342/', '/t/p/w185/').replace('/t/p/original/', '/t/p/w185/');
-const FORMATS = ['Blu-ray', '4K Ultra HD', 'Blu-ray, 4K Ultra HD', 'Blu-ray, DVD', 'Blu-ray, Digital Copy', 'Blu-ray, Digital Copy, DVD', 'DVD', 'Digital Copy'];
+const FORMATS = ['Blu-ray', '4K Ultra HD', 'Blu-ray, 4K Ultra HD', 'Blu-ray, DVD', 'Blu-ray, Digital Copy', 'Blu-ray, Digital Copy, DVD', 'DVD', 'Digital Copy', 'Blu-ray 3D', 'HD DVD', 'VHS', 'LaserDisc'];
 
 const S = { items: [], list: ls.get('list', 'collection'), q: '', sort: ls.get('sort', 'title'), f: ls.get('filters', {}), tote: '', who: '', user: null, feat: { storage: false, storage_label: 'Tote', ripped: false } };
 const SL = () => esc(S.feat.storage_label || 'Tote');
@@ -140,6 +140,27 @@ async function lookupCode(code) {
 }
 function openSearch(q) { showAdd({ barcode: '', res: { candidates: [], owned: [], wishlist: [] }, query: q || '', searchFirst: true }); }
 
+function pickCover() {
+  return new Promise(resolve => {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0]; if (!f) return resolve(null);
+      const url = URL.createObjectURL(f); const img = new Image();
+      img.onload = () => {
+        const max = 900; const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
+        const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); toast('Could not read that photo'); resolve(null); };
+      img.src = url;
+    };
+    inp.click();
+  });
+}
+const saveCover = (id, data) => api('/api/items/' + id + '/cover', { method: 'POST', body: { image: data } });
+const ownCover = it => !!(it && it.poster && String(it.poster).startsWith('/covers/'));
+
 function miniList(items) { return items.map(i => `<div class="mini">${i.poster ? `<img src="${esc(small(i.poster))}" onerror="this.style.visibility='hidden'">` : '<div class="mph"></div>'}<div><div><b style="display:inline">${esc(i.title)}</b> ${i.year ? `<span class="muted">(${i.year})</span>` : ''}</div><div class="muted small">${esc(i.format || '')}${i.tote ? ' · Tote ' + esc(toteLabel(i.tote)) : ''}${i.is_ripped ? ' · Ripped' : ''}</div></div><button class="btn" style="margin-left:auto;padding:8px 12px" data-open="${i.id}">Open</button></div>`).join(''); }
 
 function showAdd(ctx) {
@@ -152,7 +173,7 @@ function showAdd(ctx) {
   const prod = r.product ? `<p class="muted small" style="margin:0 0 4px">Barcode says: “${esc(r.product)}”</p>` : '';
   openSheet(`<h2>${ctx.searchFirst ? 'Add a movie' : 'Add this disc'}</h2>${ownB}${wishB}${simB}${errB}${prod}
     <div id="addArea" ${owned ? 'hidden' : ''}><div class="row" style="margin:8px 0 12px"><input class="input" id="sq" placeholder="Search by title" value="${esc(ctx.query)}"><button class="btn" id="sgo">Search</button></div>
-    <div id="cands"></div>
+    <button class="btn ghost block" id="ownBtn" style="margin:-4px 0 12px">Can’t find it? Add your own</button><div id="cands"></div>
     <div id="addForm"></div></div>`);
   if ($('#anotherCopy')) $('#anotherCopy').onclick = () => { $('#addArea').hidden = false; $('#anotherCopy').remove(); };
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openDetail(+b.dataset.open));
@@ -166,44 +187,59 @@ function showAdd(ctx) {
     $('#cands').innerHTML = '<div class="spinner"></div>';
     const yr = (q.match(/\b(19|20)\d\d\b/) || [])[0];
     const res = await api('/api/search?q=' + encodeURIComponent(q.replace(/\b(19|20)\d\d\b/, '').trim() || q) + (yr ? '&year=' + yr : '')).catch(e => ({ error: e.message }));
-    ctx.cands = Array.isArray(res) ? res : []; ctx.sel = 0; ctx.searchErr = res.error;
+    ctx.cands = Array.isArray(res) ? res : []; ctx.sel = 0; ctx.mTitle = ctx.mYear = undefined; ctx.searchErr = res.error;
     drawCands(ctx);
   };
+  $('#ownBtn').onclick = () => { ctx.manual = true; ctx.sel = -1; drawCands(ctx); setTimeout(() => { const t = $('#fTitle'); if (t) { t.focus(); t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 60); };
   $('#sgo').onclick = doSearch; $('#sq').onkeydown = e => { if (e.key === 'Enter') doSearch(); };
   if (ctx.searchFirst && ctx.query) doSearch(); else drawCands(ctx);
   if (ctx.searchFirst && !ctx.query) setTimeout(() => $('#sq').focus(), 250);
 }
 function drawCands(ctx) {
   const c = ctx.cands;
-  $('#cands').innerHTML = c.length ? `<div class="cands">${c.map((x, i) => `<button class="cand ${i === ctx.sel ? 'sel' : ''}" data-i="${i}">${posterHTML(x)}<div class="t">${esc(x.title)}</div><div class="y">${x.year || ''}${x.media_type === 'tv' ? ' · TV' : ''}</div></button>`).join('')}</div>`
-    : `<p class="muted small">${ctx.searchErr ? esc(ctx.searchErr) : (ctx.query || $('#sq').value) ? 'No matches found — try a shorter title, or add it as typed.' : 'Type a title above.'}</p>`;
+  $('#cands').innerHTML = c.length ? `<div class="cands">${c.map((x, i) => `<button class="cand ${i === ctx.sel ? 'sel' : ''}" data-i="${i}">${posterHTML(x)}<div class="t">${esc(x.title)}</div><div class="y">${x.year || ''}${x.media_type === 'tv' ? ' · TV' : ''}</div></button>`).join('')}<button class="cand ${ctx.sel === -1 ? 'sel' : ''}" data-i="-1"><div class="poster"><div class="ph" style="align-items:center;justify-content:center;font-size:46px">＋</div></div><div class="t">None of these</div><div class="y">Add my own</div></button></div>`
+    : `<p class="muted small">${ctx.searchErr ? esc(ctx.searchErr) : (ctx.query || $('#sq').value) ? 'No matches found — try a shorter title, or fill in the details below to add it yourself.' : 'Type a title above.'}</p>`;
   document.querySelectorAll('.cand').forEach(b => b.onclick = () => { ctx.sel = +b.dataset.i; drawCands(ctx); });
   drawForm(ctx);
 }
 function drawForm(ctx) {
-  const x = ctx.cands[ctx.sel];
+  const x = ctx.sel >= 0 ? ctx.cands[ctx.sel] : null;
   const typed = $('#sq') ? $('#sq').value.trim() : '';
-  if (!x && !typed) { $('#addForm').innerHTML = ''; return; }
+  if (!x && !typed && !ctx.manual) { $('#addForm').innerHTML = ''; return; }
   const lastTote = ls.get('lastTote', '');
   $('#addForm').innerHTML = `<hr>
-    ${x ? '' : `<p class="muted small">Adding “${esc(typed)}” without a poster.</p>`}
+    ${x ? '' : `<p class="muted small" style="margin:0 0 8px"><b>Add your own</b> — type the details, and add a cover photo if you like.</p>
+    <label class="f">Title</label><input class="input" id="fTitle" placeholder="Movie or show title" value="${esc(ctx.mTitle ?? typed.replace(/\b(19|20)\d\d\b/, '').trim())}">
+    <div class="grid2">
+      <div><label class="f">Year</label><input class="input" id="fYear" inputmode="numeric" maxlength="4" placeholder="—" value="${esc(ctx.mYear ?? ((typed.match(/\b(19|20)\d\d\b/) || [''])[0]))}"></div>
+      <div><label class="f">Type</label><select id="fKind"><option ${ctx.mKind === 'TV' ? '' : 'selected'}>Movie</option><option ${ctx.mKind === 'TV' ? 'selected' : ''}>TV</option></select></div>
+    </div>`}
     <div class="seg" id="listSeg"><button data-l="collection" class="${ctx.list === 'collection' ? 'on' : ''}">Collection</button><button data-l="wishlist" class="${ctx.list === 'wishlist' ? 'on' : ''}">Wishlist</button></div>
     <div class="grid2">
       <div><label class="f">Format</label><select id="fFormat">${FORMATS.map(f => `<option ${f === ls.get('lastFormat', 'Blu-ray') ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
       ${S.feat.storage ? `<div><label class="f">${SL()} #</label><input class="input" id="fTote" inputmode="numeric" placeholder="—" value="${esc(lastTote)}"></div>` : ''}
     </div>
     <label class="f">Edition (optional)</label><input class="input" id="fEdition" placeholder="Steelbook, Collector's Edition…">
+    <label class="f">Cover photo (optional)</label><div class="row" id="fCoverRow" style="align-items:center;gap:10px"></div>
     <button class="btn primary block" style="margin-top:16px" id="addGo">Add to ${ctx.list === 'collection' ? 'Collection' : 'Wishlist'}</button>`;
-  document.querySelectorAll('#listSeg button').forEach(b => b.onclick = () => { ctx.list = b.dataset.l; drawForm(ctx); });
+  document.querySelectorAll('#listSeg button').forEach(b => b.onclick = () => { if ($('#fTitle')) { ctx.mTitle = $('#fTitle').value; ctx.mYear = $('#fYear').value; ctx.mKind = $('#fKind').value; } ctx.list = b.dataset.l; drawForm(ctx); });
   $('#addGo').onclick = () => addItem(ctx);
+  const coverRow = () => {
+    $('#fCoverRow').innerHTML = `${ctx.coverData ? `<img src="${ctx.coverData}" alt="" style="width:48px;height:72px;object-fit:cover;border-radius:6px">` : ''}<button class="btn" id="fCover" type="button">📷 ${ctx.coverData ? 'Retake photo' : 'Take a photo of my cover'}</button>${ctx.coverData ? '<button class="btn ghost" id="fCoverX" type="button">Remove</button>' : ''}`;
+    $('#fCover').onclick = async () => { const d = await pickCover(); if (d) { ctx.coverData = d; coverRow(); } };
+    if ($('#fCoverX')) $('#fCoverX').onclick = () => { ctx.coverData = null; coverRow(); };
+  };
+  coverRow();
 }
 async function addItem(ctx) {
-  const x = ctx.cands[ctx.sel] || { title: $('#sq').value.trim() };
+  const x = (ctx.sel >= 0 && ctx.cands[ctx.sel]) || { title: ($('#fTitle') ? $('#fTitle').value : $('#sq').value).trim(), year: $('#fYear') ? $('#fYear').value.trim() : '', media_type: $('#fKind') && $('#fKind').value === 'TV' ? 'tv' : '' };
+  if (!x.title) { toast('Type a title first'); if ($('#fTitle')) $('#fTitle').focus(); return; }
   const body = { list: ctx.list, title: x.title, year: x.year, poster: x.poster || '', overview: x.overview || '', tmdb_id: x.tmdb_id || '', imdb_id: x.imdb_id || '', media_type: x.media_type || '', kind: x.media_type === 'tv' ? 'TV' : 'Movie',
     format: $('#fFormat').value, tote: $('#fTote') ? $('#fTote').value.trim() : '', edition: $('#fEdition').value.trim(), barcode: ctx.barcode || '' };
   ls.set('lastFormat', body.format); if ($('#fTote')) ls.set('lastTote', body.tote);
   $('#addGo').disabled = true;
   const it = await api('/api/items', { method: 'POST', body });
+  if (ctx.coverData) { try { await saveCover(it.id, ctx.coverData); } catch (e) { toast('Added, but the cover photo didn’t save: ' + e.message); } }
   await load();
   toast(`Added “${it.title}” to the ${ctx.list}`);
   if (ctx.list === 'collection') {
@@ -248,6 +284,8 @@ async function openDetail(id) {
     <div class="actions">
       <button class="btn" id="dMove">${it.list === 'collection' ? 'Move to Wishlist' : 'We bought it → Collection'}</button>
       <button class="btn" id="dMatch">Fix poster / match</button>
+      <button class="btn" id="dCover">📷 ${ownCover(it) ? 'Retake cover photo' : 'Use my cover photo'}</button>
+      ${ownCover(it) ? '<button class="btn" id="dCoverX">Remove my photo</button>' : ''}
     </div>
     <div class="actions"><button class="btn danger" id="dDel">Delete</button></div>
     <p class="muted small" style="margin-top:14px">${it.date_added ? 'Added ' + esc(String(it.date_added).slice(0, 10)) : ''}${it.added_by ? ' by ' + esc(it.added_by) : ''}${it.directors ? ' · Directed by ' + esc(it.directors) : ''}</p>`);
@@ -262,6 +300,17 @@ async function openDetail(id) {
   };
   $('#dDel').onclick = async () => { if (await ask(`Delete <b>${esc(it.title)}</b>?`, 'Delete', 'Cancel')) { await api('/api/items/' + id, { method: 'DELETE' }); await load(); toast('Deleted'); closeSheet(); } };
   $('#dMatch').onclick = () => fixMatch(it);
+  $('#dCover').onclick = async () => {
+    const d = await pickCover(); if (!d) return;
+    $('#dCover').disabled = true;
+    try { await saveCover(id, d); await load(); toast('Cover photo saved'); openDetail(id); }
+    catch (e) { toast('Couldn’t save the photo: ' + e.message); $('#dCover').disabled = false; }
+  };
+  if ($('#dCoverX')) $('#dCoverX').onclick = async () => {
+    if (await ask('Remove your cover photo and go back to the original poster?', 'Remove photo', 'Cancel')) {
+      await api('/api/items/' + id + '/cover', { method: 'DELETE' }); await load(); toast('Photo removed'); openDetail(id);
+    }
+  };
 }
 async function fixMatch(it) {
   openSheet(`<h2>Pick the right movie</h2><div class="row" style="margin-bottom:12px"><input class="input" id="mq" value="${esc(it.title.replace(/\s*\(.*?\)\s*/g, ' ').trim())}"><button class="btn" id="mgo">Search</button></div><div id="mres"><div class="spinner"></div></div>`, null);

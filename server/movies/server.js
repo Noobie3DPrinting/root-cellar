@@ -11,6 +11,8 @@ const PORT = +process.env.PORT || 8093;
 const DATA = process.env.DATA_DIR || '/data';
 const PUB = path.join(__dirname, 'public');
 fs.mkdirSync(path.join(DATA, 'backups'), { recursive: true });
+const COVERS = path.join(DATA, 'covers');
+fs.mkdirSync(COVERS, { recursive: true });
 
 const db = new DatabaseSync(path.join(DATA, 'movies.db'));
 db.exec(`
@@ -305,6 +307,7 @@ function pick(o) {
   }
   return out;
 }
+try { db.exec("ALTER TABLE items ADD COLUMN orig_poster TEXT DEFAULT ''"); } catch {}
 function getItem(id) { const r = db.prepare('SELECT * FROM items WHERE id=?').get(id); return r ? decorate(r) : null; }
 
 const server = http.createServer(async (req, res) => {
@@ -312,6 +315,12 @@ const server = http.createServer(async (req, res) => {
   const p = u.pathname;
   try {
     if (p === '/healthz') return send(res, 200, { ok: true });
+    if (p.startsWith('/covers/')) {
+      const n = path.basename(p); const f = path.join(COVERS, n);
+      if (!sessionUser(req)) return send(res, 401, { error: 'Please sign in' });
+      if (!/^\d+-\d+\.jpg$/.test(n) || !fs.existsSync(f)) return send(res, 404, { error: 'Not found' });
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=31536000, immutable' }); return res.end(fs.readFileSync(f));
+    }
     if (p.startsWith('/api/')) {
       const me = sessionUser(req);
       if (p === '/api/me') return send(res, 200, { needsSetup: userCount() === 0, user: pubUser(me), features: features() });
@@ -370,6 +379,31 @@ const server = http.createServer(async (req, res) => {
         if (b.barcode && b.title) db.prepare("INSERT INTO barcodes(code,title,raw,source,fetched_at) VALUES(?,?,?,?,?) ON CONFLICT(code) DO UPDATE SET title=excluded.title, source='app'").run(b.barcode, b.title, '', 'app', now());
         return send(res, 200, getItem(r.lastInsertRowid));
       }
+      const mc = p.match(/^\/api\/items\/(\d+)\/cover$/);
+      if (mc) {
+        const id = +mc[1]; const it = db.prepare('SELECT id,poster,orig_poster FROM items WHERE id=?').get(id);
+        if (!it) return send(res, 404, { error: 'Not found' });
+        const own = s => typeof s === 'string' && s.startsWith('/covers/');
+        const rmOwn = s => { if (own(s)) { try { fs.unlinkSync(path.join(COVERS, path.basename(s))); } catch {} } };
+        if (req.method === 'POST') {
+          const b = await readBody(req); const m64 = /^data:image\/jpeg;base64,(.+)$/.exec(b.image || '');
+          if (!m64) return send(res, 400, { error: 'Send a JPEG photo' });
+          const buf = Buffer.from(m64[1], 'base64');
+          if (buf.length < 1000 || buf[0] !== 0xFF || buf[1] !== 0xD8) return send(res, 400, { error: 'That photo could not be read' });
+          const name = id + '-' + Date.now() + '.jpg'; fs.writeFileSync(path.join(COVERS, name), buf);
+          const orig = own(it.poster) ? (it.orig_poster || '') : (it.poster || '');
+          rmOwn(it.poster);
+          db.prepare('UPDATE items SET poster=?, orig_poster=?, match_tried=1, updated_at=? WHERE id=?').run('/covers/' + name, orig, now(), id);
+          return send(res, 200, getItem(id));
+        }
+        if (req.method === 'DELETE') {
+          const back = own(it.poster) ? (it.orig_poster || '') : (it.poster || '');
+          rmOwn(it.poster);
+          db.prepare('UPDATE items SET poster=?, orig_poster=?, updated_at=? WHERE id=?').run(back, '', now(), id);
+          return send(res, 200, getItem(id));
+        }
+        return send(res, 405, { error: 'Method not allowed' });
+      }
       let m = p.match(/^\/api\/items\/(\d+)$/);
       if (m && req.method === 'GET') { const it = db.prepare('SELECT * FROM items WHERE id=?').get(+m[1]); return it ? send(res, 200, decorate(it)) : send(res, 404, { error: 'Not found' }); }
       if (m && req.method === 'PUT') {
@@ -378,7 +412,7 @@ const server = http.createServer(async (req, res) => {
         if (k.length) db.prepare(`UPDATE items SET ${k.map(x => x + '=?').join(',')}, updated_at=? WHERE id=?`).run(...k.map(x => b[x]), now(), +m[1]);
         return send(res, 200, getItem(+m[1]));
       }
-      if (m && req.method === 'DELETE') { db.prepare('DELETE FROM items WHERE id=?').run(+m[1]); return send(res, 200, { ok: true }); }
+      if (m && req.method === 'DELETE') { const old = db.prepare('SELECT poster FROM items WHERE id=?').get(+m[1]); if (old && String(old.poster || '').startsWith('/covers/')) { try { fs.unlinkSync(path.join(COVERS, path.basename(old.poster))); } catch {} } db.prepare('DELETE FROM items WHERE id=?').run(+m[1]); return send(res, 200, { ok: true }); }
       if (p === '/api/barcode') return send(res, 200, await lookupBarcode(u.searchParams.get('code')));
       if (p === '/api/search') {
         try { return send(res, 200, await searchMeta(u.searchParams.get('q'), +u.searchParams.get('year') || null, u.searchParams.get('type') || '')); }
