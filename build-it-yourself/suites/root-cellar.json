@@ -2,7 +2,7 @@
   "name": "Root Cellar",
   "exe": "RootCellar",
   "appId": "org.rootcellar.desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "Root Cellar",
   "bg": "#f5efe6",
   "icon": "../icons/suite.png",
@@ -47,6 +47,17 @@
       "barDark": "#0e0c0a"
     },
     {
+      "id": "hours",
+      "name": "Work Hours",
+      "kind": "server",
+      "icon": "../icons/hours.png",
+      "bg": "#0e1318",
+      "pkg": "org.rootcellar.hours",
+      "apk": "root-cellar-work-hours.apk",
+      "bar": "#11161c",
+      "barDark": "#11161c"
+    },
+    {
       "id": "labels",
       "name": "Labels",
       "kind": "server",
@@ -58,5 +69,5 @@
       "barDark": "#1b1814"
     }
   ],
-  "versionCode": 1
+  "versionCode": 2
 }

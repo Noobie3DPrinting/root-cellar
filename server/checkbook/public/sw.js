@@ -1,7 +1,7 @@
 // Service worker for the web app: keeps the screens on the device so Checkbook still opens when the server is down.
 // The data itself lives in this device's offline copy (sync.js); /api requests always go to the network.
-const CACHE = 'root-cellar-checkbook-v1';
-const V = '?v=1.0.0';
+const CACHE = 'root-cellar-checkbook-v2';
+const V = '?v=1.1.0';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png',
   '/styles.css' + V, '/theme.js' + V, '/native-config.js' + V, '/sync.js' + V, '/app.js' + V, '/bills.js' + V];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

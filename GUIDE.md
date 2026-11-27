@@ -19,6 +19,7 @@ Every app has a **web version** (any browser, and on iPhone you can add it to th
 <a href="screenshots/checkbook-3-bills.png"><img src="screenshots/checkbook-3-bills.png" alt=""><span>Checkbook: Bills</span></a>
 <a href="screenshots/notes-1-list.png"><img src="screenshots/notes-1-list.png" alt=""><span>Notes</span></a>
 <a href="screenshots/movies-2-with-storage-spots.png"><img src="screenshots/movies-2-with-storage-spots.png" alt=""><span>Movies</span></a>
+<a href="screenshots/work-hours-1-check.png"><img src="screenshots/work-hours-1-check.png" alt=""><span>Work Hours</span></a>
 <a href="screenshots/labels-1-designer-phone.png"><img src="screenshots/labels-1-designer-phone.png" alt=""><span>Labels</span></a>
 <a href="screenshots/labels-4-designer-desktop.png"><img src="screenshots/labels-4-designer-desktop.png" alt=""><span>Labels on a computer</span></a>
 </div>
@@ -37,7 +38,7 @@ Every app has a **web version** (any browser, and on iPhone you can add it to th
 5. [Reach your apps from anywhere (Tailscale)](#5-reach-your-apps-from-anywhere-tailscale)
 6. [First-time setup in each app](#6-first-time-setup-in-each-app)
 7. [Phones and computers](#7-phones-and-computers)
-8. [App tips: Checkbook, Notes, Movies, Labels](#8-app-tips)
+8. [App tips: Checkbook, Notes, Movies, Work Hours, Labels](#8-app-tips)
 9. [Backups](#9-backups)
 10. [Updating, stopping and removing](#10-updating-stopping-and-removing)
 11. [Troubleshooting](#11-troubleshooting)
@@ -278,6 +279,7 @@ Use a different password for each app (a password manager makes this painless).
 | `root-cellar-checkbook.apk` | Checkbook (keeps a full offline copy) |
 | `root-cellar-notes.apk` | Notes (keeps a full offline copy) |
 | `root-cellar-movies.apk` | Movies (camera scanning) |
+| `root-cellar-work-hours.apk` | Work Hours |
 | `root-cellar-labels.apk` | Labels |
 
 > Google Play Protect may say the app is from an unknown developer. That's expected for apps that aren't in the Play Store: tap **More details → Install anyway**.
@@ -292,12 +294,12 @@ Apple doesn't allow installing apps from outside the App Store without a paid de
 
 ### Windows
 
-1. Run **`Root Cellar Setup 1.0.0.exe`** from the `apps-for-phones-and-pcs` folder.
+1. Run **`Root Cellar Setup 1.1.0.exe`** from the `apps-for-phones-and-pcs` folder.
 2. Windows may say **"Windows protected your PC."** Click **More info → Run anyway** (this shows for any app that isn't from a big company that paid Microsoft for a certificate).
-3. You get a **Root Cellar** folder in the Start menu with **Checkbook, Notes, Movies and Labels**, each with its own icon and taskbar button. Tick **Desktop shortcuts** in the installer if you want them on the desktop too.
-4. The first time you open Movies or Labels it asks for the server address. Checkbook and Notes ask when you sign in.
+3. You get a **Root Cellar** folder in the Start menu with **Checkbook, Notes, Movies, Work Hours and Labels**, each with its own icon and taskbar button. Tick **Desktop shortcuts** in the installer if you want them on the desktop too.
+4. The first time you open Movies, Work Hours or Labels it asks for the server address. Checkbook and Notes ask when you sign in.
 
-> Press **Ctrl + Shift + L** in any Root Cellar window to open the launcher, where you can also change the Movies and Labels server addresses.
+> Press **Ctrl + Shift + L** in any Root Cellar window to open the launcher, where you can also change the Movies, Work Hours and Labels server addresses.
 
 ### Mac, Linux, Chromebook
 
@@ -411,7 +413,7 @@ sudo docker exec root-cellar-notes node server.js reset-password yourusername ne
 ```
 
 **The Android app says it can't reach the server.**
-- Check the address (including `https://` and the `:port`). Tailscale must be on. Movies and Labels have **Settings → Change server address**.
+- Check the address (including `https://` and the `:port`). Tailscale must be on. Movies, Work Hours and Labels have **Settings → Change server address**.
 
 **Windows says the installer is unsafe.**
 - See section 7: **More info → Run anyway**.

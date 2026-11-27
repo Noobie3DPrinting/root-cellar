@@ -614,7 +614,8 @@ function renderSettings() {
     <button class="btn" id="addl" style="margin-top:8px">+ Add a line</button></div>
   <div class="card"><h2>Password</h2><div id="pwbox"><p class="muted">Checking…</p></div></div>
   <div class="card"><h2>Backup</h2><p class="note">Your data saves on your server automatically (with daily backups). You can also download a copy.</p><div class="row"><button class="btn" id="exp">Download backup</button><label class="btn">Restore<input type="file" id="imp" accept=".json" hidden></label></div>
-  <button class="btn wide" id="reset" style="margin-top:12px">Reset settings to defaults (keeps your hours)</button></div>`;
+  <button class="btn wide" id="reset" style="margin-top:12px">Reset settings to defaults (keeps your hours)</button>
+  ${window.RCAndroid ? '<button class="btn wide" id="chgSrv" style="margin-top:12px">Change server address</button>' : ''}</div>`;
 
   const set = (k, v) => { db.settings = Object.assign({}, S, db.settings || {}, { [k]: v }); persist(); };
   document.querySelectorAll('[data-k]').forEach(el => el.onchange = () => set(el.dataset.k, el.dataset.s ? el.value : parseFloat(el.value) || 0));
@@ -645,6 +646,7 @@ function renderSettings() {
   document.querySelectorAll('[data-ldel]').forEach(el => el.onclick = () => { const l = ls(); l.splice(+el.dataset.ldel, 1); set('lines', l); });
   $('#addl').onclick = () => set('lines', [...ls(), { name: 'New line', group: 'tax', kind: 'pct', amount: 0 }]);
   drawPassword();
+  if ($('#chgSrv')) $('#chgSrv').onclick = () => window.RCAndroid.changeServer();
   $('#exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 1)], { type: 'application/json' })); a.download = `work-hours-backup-${today()}.json`; a.click(); };
   $('#imp').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const d = JSON.parse(await f.text()); if (!d.entries) throw 0; db = { settings: d.settings, entries: d.entries, actuals: d.actuals || {} }; persist(); toast('Restored'); } catch { toast('That file is not a Work Hours backup'); } };
   $('#reset').onclick = e => { const b = e.target; if (b.dataset.sure) { db.settings = null; persist(); toast('Settings reset'); } else { b.dataset.sure = 1; b.textContent = 'Tap again to reset settings'; b.style.background = 'var(--red)'; } };

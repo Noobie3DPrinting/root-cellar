@@ -1,5 +1,5 @@
 // Offline shell: the app opens even with no connection (or the server down); notes come from the device's saved copy.
-const CACHE = 'root-cellar-notes-v1';
+const CACHE = 'root-cellar-notes-v2';
 const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/native-config.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {

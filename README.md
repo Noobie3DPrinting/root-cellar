@@ -9,14 +9,14 @@
 | **Checkbook** | A shared check register: running, cleared and available balances, reconcile against a statement, payee memory, and optional **Bills** (monthly checklist, payment plans, autopay, "safe to spend", paydays). Imports CSV/QIF. Works offline on phones and PCs. |
 | **Notes** | Private notes for each person plus a shared notebook. Search, pins, tags, trash and version history. Imports from Simplenote. Works offline. |
 | **Movies** | Your Blu-ray/DVD collection and wishlist. Scan a barcode with your phone camera to add a disc. Optional storage spots (tote/box/shelf), "Ripped" badges from Jellyfin, posters from TMDB. Imports CSV. |
-| **Work Hours** | Log your hours or clock in and out, and see your check before payday: straight time, overtime, holiday pay and estimated take-home. Every pay rule is a setting: overtime by day or week, rotating schedules, clock rounding, raises, deductions. Check a pay stub against your own records and print a pay period. One person per install. *(New in 1.1; web app for now.)* |
+| **Work Hours** | Log your hours or clock in and out, and see your check before payday: straight time, overtime, holiday pay and estimated take-home. Every pay rule is a setting: overtime by day or week, rotating schedules, clock rounding, raises, deductions. Check a pay stub against your own records and print a pay period. One person per install. *(New in 1.1.)* |
 | **Labels** | Design labels in any browser and print to a DYMO LabelWriter plugged into your server (Twin Turbo supported), or download a PDF. 7 label sizes, 10 fonts, 47 built-in pictures or your own. |
 
 Every app works in any browser, on **Android** (app), **Windows** (app) and **iPhone** (Safari → Add to Home Screen).
 
 ## Install
 
-**[Download the latest release](../../releases/latest)** → unzip `root-cellar-1.0.0.zip` → open **START HERE.html**. The guide is written for beginners, with a Copy button on every command.
+**[Download the latest release](../../releases/latest)** → unzip `root-cellar-1.1.0.zip` → open **START HERE.html**. The guide is written for beginners, with a Copy button on every command.
 
 Short version, on any Linux machine (Ubuntu, Debian, Raspberry Pi OS, a Proxmox VM):
 

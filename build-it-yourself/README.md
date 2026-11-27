@@ -37,7 +37,7 @@ Windows installer:
 
 - `suites/*.json` lists the apps: their names, icons, Android package names, and whether each is
   - **offline** — the app's screens are bundled inside the phone/PC app and keep a full copy of the data (Checkbook, Notes), or
-  - **server** — the app opens your server's address, which it asks for the first time (Movies, Labels, Our Dynamic).
+  - **server** — the app opens your server's address, which it asks for the first time (Movies, Work Hours, Labels, Our Dynamic).
 - `android/` holds the Android templates (`offline-…` and `server-…`).
 - `windows-shell/` is the small Electron program that gives every app its own window, taskbar icon and Start menu shortcut.
 - To change an app's look or features, change its files in the `server` folder, then rebuild.
