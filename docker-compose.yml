@@ -1,4 +1,4 @@
-# Root Cellar — Checkbook, Notes, Movies and Labels on your own server.
+# Root Cellar — Checkbook, Notes, Movies, Work Hours and Labels on your own server.
 #
 # install.sh writes a copy of this file for you. If you use Portainer instead:
 #   1. Copy the "server" folder from the download to your server, e.g. /opt/root-cellar/server
@@ -61,6 +61,22 @@ services:
     volumes:
       - ${RC_DIR:-/opt/root-cellar}/server/movies:/app:ro
       - ${RC_DIR:-/opt/root-cellar}/data/movies:/data
+
+  hours:
+    image: node:22-alpine
+    container_name: root-cellar-hours
+    restart: unless-stopped
+    working_dir: /app
+    command: ["node", "server.js"]
+    environment:
+      - TZ=${TZ:-UTC}
+      - PORT=8097
+      - DATA_DIR=/data
+    ports:
+      - "8097:8097"
+    volumes:
+      - ${RC_DIR:-/opt/root-cellar}/server/hours:/app:ro
+      - ${RC_DIR:-/opt/root-cellar}/data/hours:/data
 
   labels:
     image: node:22-bookworm-slim

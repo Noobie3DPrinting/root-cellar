@@ -7,6 +7,7 @@
 | **Checkbook** | A shared check register for the household. Running, cleared and available balances, reconcile against a statement, next check number, payee memory, and optional **Bills** (monthly checklist, Affirm/Klarna plans, autopay, "safe to spend", paydays that only count from 5 AM on payday). Imports CSV/QIF from other checkbook apps. Works offline on phones and PCs. |
 | **Notes** | Private notes for each person plus a shared notebook. Pasted text keeps its exact spacing. Search, pins, tags, trash and version history. Imports from Simplenote. Works offline. |
 | **Movies** | Your Blu-ray/DVD collection and wishlist. Scan a barcode with your phone camera to add a disc; if it's on the wishlist it offers to remove it. Optional storage spots (tote/box/shelf numbers), optional "Ripped" badges from Jellyfin, posters from TMDB. Imports a CSV (including from iCollect). |
+| **Work Hours** | Log your hours (or clock in and out) and see your check before payday: straight time, overtime, holiday pay and an estimated take-home. Rotating schedules, raises, clock rounding and deductions are all settings you fill in. Compare a pay stub against your own records, print a pay period, and compare schedules. Made for one person; install it once per person if two people want it. |
 | **Labels** | Design and print labels from any phone or computer: DYMO label sizes, 10 fonts, text size, bold/italic, alignment, borders and 45+ built-in pictures (or your own). Prints to a label printer plugged into your server, or download a PDF to print anywhere. Saved and recent labels. |
 
 Every app has a **web version** (any browser, and on iPhone you can add it to the Home Screen), an **Android app**, and a **Windows app**.
@@ -150,6 +151,7 @@ When it's done you'll see something like this:
     Checkbook   http://192.168.1.50:5080
     Notes       http://192.168.1.50:8085
     Movies      http://192.168.1.50:8093
+    Work Hours  http://192.168.1.50:8097
     Labels      http://192.168.1.50:8095
 ```
 
@@ -175,7 +177,7 @@ Use this if your NAS or server runs **Portainer** (a web page for managing Docke
 | `TZ` | your time zone, e.g. `America/New_York` ([list of time zones](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)) |
 
 5. Click **Deploy the stack**. The first start takes a minute or two (Checkbook installs its parts and Labels installs the printer system).
-6. Open `http://YOUR-NAS-ADDRESS:5080` (Checkbook), `:8085` (Notes), `:8093` (Movies), `:8095` (Labels).
+6. Open `http://YOUR-NAS-ADDRESS:5080` (Checkbook), `:8085` (Notes), `:8093` (Movies), `:8097` (Work Hours), `:8095` (Labels).
 
 > **Port already in use?** Change the **left** number in that app's `ports:` line (for example `"5081:8080"`) and use that number in the address instead.
 
@@ -216,6 +218,7 @@ Say **yes** when it asks to turn on HTTPS. The "Anywhere" column now shows addre
 https://myserver.tail1234.ts.net:8443   (Checkbook)
 https://myserver.tail1234.ts.net:8444   (Notes)
 https://myserver.tail1234.ts.net:8445   (Movies)
+https://myserver.tail1234.ts.net:8447   (Work Hours)
 https://myserver.tail1234.ts.net:8446   (Labels)
 ```
 
@@ -230,6 +233,9 @@ https://myserver.tail1234.ts.net:8446   (Labels)
 > ```
 > ```
 > tailscale serve --bg --https=8445 http://127.0.0.1:8093
+> ```
+> ```
+> tailscale serve --bg --https=8447 http://127.0.0.1:8097
 > ```
 > ```
 > tailscale serve --bg --https=8446 http://127.0.0.1:8095
@@ -251,6 +257,7 @@ The **first person to open each app creates the admin account**. The admin can a
 - **Checkbook:** create your account → **Accounts → +** to add your bank account with its starting balance. Add other people under **Settings → Users**. Turn on **Bills** under **Settings → Features** if you want it.
 - **Notes:** create your account → add others under **Settings → People**. Each person gets **My notes**; everyone shares **Shared notes**.
 - **Movies:** create your account → add people under **Settings → People**. Optional: turn on **Storage spots** or **Ripped badges** under **Settings → Features**.
+- **Work Hours:** answer the four start-up questions (hourly pay, how often you're paid, a pay period date, weekly overtime). Then open **Settings** to set your schedule, overtime rules, holidays and the deductions from a recent pay stub, and set a **Password** there. The take-home figure is an estimate, not tax advice.
 - **Labels:** create your account → if a printer is plugged into the server, **Settings → Add a printer**. Otherwise just use **Download PDF**.
 
 Use a different password for each app (a password manager makes this painless).
@@ -396,6 +403,7 @@ cd /opt/root-cellar && sudo docker compose down && sudo rm -rf /opt/root-cellar
 **I forgot my password.**
 - **Checkbook:** an admin opens **Settings → Users → Edit** next to your name and sets a new one.
 - **Movies, Labels:** an admin opens **Settings → People → Reset password**.
+- **Work Hours:** delete the file `auth.json` in its data folder (`data/hours`) and the app opens without a password again. Your hours are not touched.
 - **Notes:** on the server, run (with your username and a new password of 8+ characters):
 
 ```

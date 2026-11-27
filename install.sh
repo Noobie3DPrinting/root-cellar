@@ -5,7 +5,7 @@
 #   sudo bash install.sh --yes      # installs everything with the defaults
 #
 # Run it again any time to update: your data is kept.
-# Options: --yes  --apps checkbook,notes,movies,labels  --dir /opt/root-cellar  --tz America/New_York  --no-https
+# Options: --yes  --apps checkbook,notes,movies,hours,labels  --dir /opt/root-cellar  --tz America/New_York  --no-https
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -58,10 +58,11 @@ docker compose version >/dev/null 2>&1 || { warn "Docker Compose is missing. Ins
 say "Choosing apps"
 if [ -z "$APPS" ]; then
   APPS=""
-  for a in checkbook notes movies labels; do
+  for a in checkbook notes movies hours labels; do
     case $a in
       checkbook) d="Checkbook (shared check register + bills)";; notes) d="Notes (private & shared notes)";;
       movies) d="Movies (disc collection + wishlist, barcode scanning)";; labels) d="Labels (design & print labels; DYMO printers)";;
+      hours) d="Work Hours (log hours, overtime and a paycheck estimate)";;
     esac
     if yesno "Install $d?" y; then APPS="$APPS,$a"; fi
   done
@@ -107,9 +108,9 @@ printf 'RC_DIR=%s\nTZ=%s\n' "$DIR" "$TZV" > "$DIR/.env"
 ok "Running"
 
 # ---------- 5. Wait for them to answer ----------
-declare -A PORT=( [checkbook]=5080 [notes]=8085 [movies]=8093 [labels]=8095 )
-declare -A HPORT=( [checkbook]=8443 [notes]=8444 [movies]=8445 [labels]=8446 )
-declare -A NAME=( [checkbook]=Checkbook [notes]=Notes [movies]=Movies [labels]=Labels )
+declare -A PORT=( [checkbook]=5080 [notes]=8085 [movies]=8093 [hours]=8097 [labels]=8095 )
+declare -A HPORT=( [checkbook]=8443 [notes]=8444 [movies]=8445 [hours]=8447 [labels]=8446 )
+declare -A NAME=( [checkbook]=Checkbook [notes]=Notes [movies]=Movies [hours]='Work Hours' [labels]=Labels )
 say "Waiting for the apps to start (Checkbook and Labels take a minute the first time)"
 for a in "${LIST[@]}"; do
   p=${PORT[$a]}; path=/healthz; [ "$a" = checkbook ] && path=/api/status

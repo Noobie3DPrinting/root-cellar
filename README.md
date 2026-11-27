@@ -1,6 +1,6 @@
 # Root Cellar
 
-**Your household apps, running on your own computer at home.** A shared checkbook, notes, a movie collection and a label maker. No subscriptions, no accounts with a company, and your data never leaves your house.
+**Your household apps, running on your own computer at home.** A shared checkbook, notes, a movie collection, a work-hours and paycheck tracker, and a label maker. No subscriptions, no accounts with a company, and your data never leaves your house.
 
 ![Checkbook, Notes, Movies and Labels](screenshots/overview.png)
 
@@ -9,6 +9,7 @@
 | **Checkbook** | A shared check register: running, cleared and available balances, reconcile against a statement, payee memory, and optional **Bills** (monthly checklist, payment plans, autopay, "safe to spend", paydays). Imports CSV/QIF. Works offline on phones and PCs. |
 | **Notes** | Private notes for each person plus a shared notebook. Search, pins, tags, trash and version history. Imports from Simplenote. Works offline. |
 | **Movies** | Your Blu-ray/DVD collection and wishlist. Scan a barcode with your phone camera to add a disc. Optional storage spots (tote/box/shelf), "Ripped" badges from Jellyfin, posters from TMDB. Imports CSV. |
+| **Work Hours** | Log your hours or clock in and out, and see your check before payday: straight time, overtime, holiday pay and estimated take-home. Every pay rule is a setting: overtime by day or week, rotating schedules, clock rounding, raises, deductions. Check a pay stub against your own records and print a pay period. One person per install. *(New in 1.1; web app for now.)* |
 | **Labels** | Design labels in any browser and print to a DYMO LabelWriter plugged into your server (Twin Turbo supported), or download a PDF. 7 label sizes, 10 fonts, 47 built-in pictures or your own. |
 
 Every app works in any browser, on **Android** (app), **Windows** (app) and **iPhone** (Safari → Add to Home Screen).
@@ -30,6 +31,7 @@ It installs Docker if needed (it asks first), lets you pick which apps you want,
 | Checkbook | 5080 | 8443 |
 | Notes | 8085 | 8444 |
 | Movies | 8093 | 8445 |
+| Work Hours | 8097 | 8447 |
 | Labels | 8095 | 8446 |
 
 The full guide is in [GUIDE.md](GUIDE.md): server setup, Portainer, Tailscale, phones, backups, updates and troubleshooting.
