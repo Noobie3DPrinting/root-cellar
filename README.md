@@ -53,6 +53,10 @@ Everything lives in one folder on your server, `/opt/root-cellar/data`. Back it 
 
 The Windows installer and Android apps build on Linux, without Android Studio or a Windows PC. See [build-it-yourself/README.md](build-it-yourself/README.md).
 
+## What's new
+
+See the [changelog](CHANGELOG.md) for what changed in each version.
+
 ## Contributing
 
 **Fixes, improvements and ideas are all welcome!** Root Cellar gets better every time someone uses it in a different house.

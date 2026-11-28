@@ -13,6 +13,11 @@
   const ord = d => d + (d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th');
   const isActive = b => b.status !== 'Paid off' && b.status !== 'Paused';
   const needsDetails = b => !b.item || !b.ends;
+  // First payment date: before its month the bill isn't on the schedule yet
+  const startMonth = b => b.starts ? b.starts.slice(0, 7) : '';
+  const started = (b, mk) => !b.starts || startMonth(b) <= mk;
+  const dateLabel = iso => { const [y, m, d] = iso.split('-').map(Number); return `${MON[m - 1]} ${d}` + (y === now().getFullYear() ? '' : `, ${y}`); };
+  const dueSort = (a, b) => a.due - b.due || a.name.localeCompare(b.name);
 
   const V = { month: curKey(), filter: 'all', tab: 'bills', data: null, openId: null };
   const payOf = (mk, id) => V.data && V.data.months[mk] ? V.data.months[mk][id] : null;
@@ -22,7 +27,7 @@
     const due = Math.min(b.due, daysIn(mk)), d = now().getDate();
     if (due < d) return { kind: 'overdue' }; if (due - d <= 7) return { kind: 'soon' }; return { kind: 'later' };
   }
-  const paymentsLeft = b => !b.ends ? null : Math.max(0, monthsBetween(curKey(), b.ends) + (payOf(curKey(), b.id) ? 0 : 1));
+  const paymentsLeft = b => { if (!b.ends) return null; const from = startMonth(b) > curKey() ? startMonth(b) : curKey(); return Math.max(0, monthsBetween(from, b.ends) + (payOf(from, b.id) ? 0 : 1)); };
 
   async function load() { V.data = await api('/bills'); }
 
@@ -38,7 +43,7 @@
   const view = () => $('#view');
 
   function render(root) {
-    const d = V.data, mk = V.month, all = Object.values(d.bills).sort((a, b) => a.order - b.order || a.due - b.due || a.name.localeCompare(b.name));
+    const d = V.data, mk = V.month, all = Object.values(d.bills).sort(dueSort); // always soonest due day first
     const N = d.settings.names;
     const monthNav = el('div', { class: 'monthnav' },
       el('button', { class: 'btn small', onclick: () => { V.month = monthAdd(V.month, -1); viewBills(); } }, '‹'),
@@ -52,7 +57,7 @@
   }
 
   function renderBills(all, mk, N) {
-    const active = all.filter(isActive);
+    const active = all.filter(b => isActive(b) && started(b, mk));
     let total = 0, paid = 0, left = 0, od = 0, odAmt = 0, soon = 0, h1 = 0, h2 = 0;
     for (const b of active) {
       const s = billState(b, mk), amt = b.amount_cents; total += amt;
@@ -80,12 +85,17 @@
     const defs = mk === curKey() ? [['overdue', 'Past due', 'neg'], ['soon', 'Due in the next 7 days', 'warnc'], ['later', 'Later this month', ''], ['paid', 'Paid', 'pos']]
       : mk < curKey() ? [['missed', 'Not marked paid', 'neg'], ['paid', 'Paid', 'pos']] : [['later', 'Coming up', ''], ['paid', 'Paid', 'pos']];
     const buckets = {};
-    for (const b of shown.filter(isActive)) { const k = billState(b, mk).kind; (buckets[k] = buckets[k] || []).push(b); }
+    for (const b of shown.filter(b => isActive(b) && started(b, mk))) { const k = billState(b, mk).kind; (buckets[k] = buckets[k] || []).push(b); }
     for (const [k, label, tone] of defs) {
       const list = buckets[k]; if (!list || !list.length) continue;
       const sum = list.reduce((s, b) => s + (k === 'paid' ? payOf(mk, b.id).amount_cents : b.amount_cents), 0);
       groups.append(el('div', { class: 'daygroup row' }, el('span', { class: 'grow ' + tone }, label), el('span', {}, `${list.length} · ${fmt(sum)}`)));
       for (const b of list) groups.append(billRow(b, mk, N));
+    }
+    const upcoming = shown.filter(b => isActive(b) && !started(b, mk)).sort((a, b) => a.starts.localeCompare(b.starts) || a.name.localeCompare(b.name));
+    if (upcoming.length) {
+      groups.append(el('div', { class: 'daygroup row' }, el('span', { class: 'grow muted' }, 'Not started yet'), el('span', {}, `${upcoming.length} · ${fmt(upcoming.reduce((s, b) => s + b.amount_cents, 0))}`)));
+      for (const b of upcoming) groups.append(billRow(b, mk, N));
     }
     const inactive = shown.filter(b => !isActive(b));
     if (inactive.length) {
@@ -97,8 +107,8 @@
   }
 
   function billRow(b, mk, N) {
-    const s = billState(b, mk), paid = s.kind === 'paid';
-    const ck = el('button', { class: 'st ' + (paid ? 'cleared' : ''), 'aria-label': (paid ? 'Unmark ' : 'Mark paid: ') + b.name, disabled: !isActive(b) && !paid, onclick: async e => {
+    const notYet = !started(b, mk), s = notYet && !payOf(mk, b.id) ? { kind: 'later' } : billState(b, mk), paid = s.kind === 'paid';
+    const ck = el('button', { class: 'st ' + (paid ? 'cleared' : ''), 'aria-label': (paid ? 'Unmark ' : 'Mark paid: ') + b.name, disabled: (!isActive(b) || notYet) && !paid, onclick: async e => {
       e.stopPropagation();
       try {
         if (paid) { if (!confirm(`Unmark ${b.name} as paid for ${monthLabel(mk)}? The register entry it created is removed too (unless it's already cleared).`)) return; await api('/bills/pay', { method: 'POST', body: { month: mk, bill_id: b.id, payment: null } }); toast(b.name + ' unmarked'); }
@@ -106,7 +116,7 @@
         if (paid) viewBills();
       } catch (ex) { toast(ex.message, 4000); }
     } }, paid ? '✓' : '');
-    const meta = [`Due ${ord(b.due)}`];
+    const meta = [notYet ? `First payment ${dateLabel(b.starts)}` : `Due ${ord(b.due)}`];
     if (b.autopay === 'Yes') meta.push('Autopay');
     if (b.who !== 'Household') meta.push(b.who);
     const pl = paymentsLeft(b);
@@ -138,12 +148,22 @@
   // ---------------- add / edit ----------------
   const TEMPLATES = [['Affirm plan', 'Affirm', BNPL], ['Klarna plan', 'Klarna', BNPL], ['Credit card', '', 'Credit card'], ['Utility', '', 'Utilities', 'Household'], ['Subscription', '', 'Subscription', 'Household', true], ['Loan', '', 'Loan'], ['Other', '', 'Other']];
   function openBillForm(b, mk) {
-    const isNew = !b; b = b || { name: '', item: '', who: state.user.display_name, category: 'Other', due: '', autopay: 'No', amount_cents: 0, ends: '', balance_cents: null, status: 'Active', note: '' };
+    const isNew = !b; b = b || { name: '', item: '', who: state.user.display_name, category: 'Other', due: '', autopay: 'No', amount_cents: 0, ends: '', balance_cents: null, status: 'Active', note: '', starts: '' };
     const people = ['Household', ...(V.data.users || [])];
     const name = autoCap(el('input', { class: 'input', placeholder: 'Chase card, Electric…', value: b.name, autocomplete: 'off' }));
     const item = el('input', { class: 'input', placeholder: 'Couch, PS5, tires…', value: b.item, autocomplete: 'off' });
     const amount = el('input', { class: 'input mono', inputmode: 'decimal', placeholder: '0.00', value: b.amount_cents ? (b.amount_cents / 100).toFixed(2) : '' });
     const due = el('input', { class: 'input', inputmode: 'numeric', placeholder: '1–31', value: b.due || '' });
+    const first = el('input', { class: 'input', type: 'date', value: b.starts || '' });
+    const firstHint = el('div', { class: 'muted small', style: 'margin:-6px 0 12px' });
+    const showHint = () => {
+      const d = first.value ? Number(first.value.slice(8, 10)) : 0;
+      firstHint.textContent = !d ? (isNew ? 'Pick the date of the first payment. It’s due that same day every month after.' : '')
+        : `Due the ${ord(d)} of every month from ${dateLabel(first.value)}` + (d > 28 ? ' (the last day in shorter months).' : '.');
+      firstHint.hidden = !firstHint.textContent;
+    };
+    first.onchange = first.oninput = () => { if (first.value) due.value = Number(first.value.slice(8, 10)); showHint(); };
+    showHint();
     const cat = el('select', { class: 'input' }, ...V.data.cats.map(c => el('option', { value: c, selected: c === b.category }, c === BNPL ? 'Affirm / Klarna (Buy Now Pay Later)' : c)));
     const who = el('select', { class: 'input' }, ...people.map(p => el('option', { value: p, selected: p === b.who }, p)));
     const auto = el('input', { type: 'checkbox', checked: b.autopay === 'Yes' });
@@ -160,7 +180,11 @@
       tmpl,
       el('label', { class: 'field' }, el('span', {}, 'Name'), name),
       el('label', { class: 'field' }, el('span', {}, 'What it’s for (optional)'), item),
-      el('div', { class: 'grid2' }, el('label', { class: 'field' }, el('span', {}, 'Monthly amount'), amount), el('label', { class: 'field' }, el('span', {}, 'Due day'), due)),
+      isNew
+        ? el('div', { class: 'grid2' }, el('label', { class: 'field' }, el('span', {}, 'Monthly amount'), amount), el('label', { class: 'field' }, el('span', {}, 'First payment'), first))
+        : [el('div', { class: 'grid2' }, el('label', { class: 'field' }, el('span', {}, 'Monthly amount'), amount), el('label', { class: 'field' }, el('span', {}, 'Due day'), due)),
+           el('label', { class: 'field' }, el('span', {}, 'First payment (optional)'), first)],
+      firstHint,
       el('div', { class: 'grid2' }, el('label', { class: 'field' }, el('span', {}, 'Category'), cat), el('label', { class: 'field' }, el('span', {}, 'Whose'), who)),
       bnplFields,
       el('div', { class: 'grid2' }, el('label', { class: 'field' }, el('span', {}, 'Status'), status), el('label', { class: 'field' }, el('span', {}, 'Note'), note)),
@@ -177,7 +201,8 @@
         isNew ? null : el('button', { class: 'btn danger', onclick: async () => { if (!confirm(`Delete ${b.name}? Its payment history goes too.`)) return; await api(`/bills/${b.id}`, { method: 'DELETE' }); sheet.close(); toast('Deleted'); viewBills(); } }, 'Delete'),
         el('button', { class: 'btn primary', onclick: async () => {
           err.textContent = '';
-          const body = { name: titleCase(name.value), item: item.value.trim(), amount: amount.value, due: due.value, category: cat.value, who: who.value, autopay: auto.checked ? 'Yes' : 'No', ends: ends.value, balance: bal.value.trim() === '' ? null : bal.value, status: status.value, note: note.value };
+          if (isNew && !first.value) { err.textContent = 'Pick the first payment date'; first.focus(); return; }
+          const body = { name: titleCase(name.value), item: item.value.trim(), amount: amount.value, due: due.value, starts: first.value, category: cat.value, who: who.value, autopay: auto.checked ? 'Yes' : 'No', ends: ends.value, balance: bal.value.trim() === '' ? null : bal.value, status: status.value, note: note.value };
           try { if (isNew) await api('/bills', { method: 'POST', body }); else await api(`/bills/${b.id}`, { method: 'PATCH', body }); sheet.close(); toast('Saved'); viewBills(); }
           catch (ex) { err.textContent = ex.message; }
         } }, isNew ? 'Add bill' : 'Save')));

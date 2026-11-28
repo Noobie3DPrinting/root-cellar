@@ -45,7 +45,7 @@ const monthShort = m => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(
 
 // ---------- helpers ----------
 const toCents = v => { if (v == null || v === '') return 0; if (typeof v === 'number') return Math.round(v * 100); const n = Number(String(v).replace(/[^0-9.\-]/g, '')); return Number.isFinite(n) ? Math.round(n * 100) : 0; };
-const billActive = (bill, month) => ((bill.status || 'Active') === 'Active') && (!bill.ends || bill.ends >= month);
+const billActive = (bill, month) => ((bill.status || 'Active') === 'Active') && (!bill.ends || bill.ends >= month) && (!bill.starts || String(bill.starts).slice(0, 7) <= month);
 const billLabel = bill => (bill.name || 'Bill') + (bill.item ? ` – ${bill.item}` : '');
 const words = s => (String(s || '').toLowerCase().match(/[a-z0-9]+/g) || []);
 function nameMatch(payee, bill) {

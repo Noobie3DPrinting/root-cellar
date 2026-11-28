@@ -313,7 +313,7 @@ Use the web apps in Chrome, Edge or Safari. In Chrome/Edge, click the **install*
 
 - **Importing from another checkbook app:** export a **CSV** or **QIF** from the old app, then **Settings → Import from another app**. Check the column matches, pick the account, and import. Made a mistake? **Settings → Past imports → Undo**.
 - **Cleared vs. pending:** tap the circle on an entry to mark it cleared. Reconcile against your bank statement from the account page.
-- **Bills** (turn on under **Settings → Features**): a monthly checklist. Marking a bill paid posts it to the register, and entering a matching payment in the register offers to tick the bill.
+- **Bills** (turn on under **Settings → Features**): a monthly checklist. Marking a bill paid posts it to the register, and entering a matching payment in the register offers to tick the bill. When you add a bill you pick its **first payment date**; it is due that same day every month after, and the list stays sorted by due day.
 - **Paydays:** under **Settings → Bills settings**, add each person's payday. Paychecks you enter ahead of time are **never counted as available until 5:00 AM on payday**.
 - **Offline:** the Android and Windows apps (and the iPhone Home Screen version) keep a full copy. If the server is down you still see everything as of the last sync and can keep adding entries; they sync when it's back.
 

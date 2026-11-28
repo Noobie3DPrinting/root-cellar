@@ -65,7 +65,7 @@
   const dayDiff = (a, b) => Math.round((isoToMs(a) - isoToMs(b)) / 86400000);
   const monthAdd = (month, k) => { const [y, m] = month.split('-').map(Number); const i = y * 12 + m - 1 + k; return `${Math.floor(i / 12)}-${pad(i % 12 + 1)}`; };
   const dueDate = (bill, month) => { const [y, m] = month.split('-').map(Number); const last = new Date(Date.UTC(y, m, 0)).getUTCDate(); let d = parseInt(bill.due, 10); if (!Number.isFinite(d)) d = 1; return `${y}-${pad(m)}-${pad(Math.max(1, Math.min(d, last)))}`; };
-  const billActive = (bill, month) => ((bill.status || 'Active') === 'Active') && (!bill.ends || bill.ends >= month);
+  const billActive = (bill, month) => ((bill.status || 'Active') === 'Active') && (!bill.ends || bill.ends >= month) && (!bill.starts || String(bill.starts).slice(0, 7) <= month);
   const billLabel = bill => (bill.name || 'Bill') + (bill.item ? ` – ${bill.item}` : '');
   const words = s => (String(s || '').toLowerCase().match(/[a-z0-9]+/g) || []);
   function nameMatch(payee, bill) {

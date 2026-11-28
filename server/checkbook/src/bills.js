@@ -34,10 +34,15 @@ CREATE TABLE IF NOT EXISTS bill_payments (
 );
 `);
 
+// First payment date (YYYY-MM-DD). Blank on bills added before this existed: those are simply due every month.
+if (!db.prepare('PRAGMA table_info(bills)').all().some(c => c.name === 'starts')) db.exec(`ALTER TABLE bills ADD COLUMN starts TEXT NOT NULL DEFAULT ''`);
+
 const CATS = ['Housing', 'Utilities', 'Credit Card', 'Loan', 'Buy Now Pay Later', 'Subscription', 'Insurance', 'Other'];
 const CAT_ALIASES = { 'buy now pay later': 'Buy Now Pay Later', 'bnpl': 'Buy Now Pay Later', 'credit card': 'Credit Card' };
 const normCat = c => CAT_ALIASES[String(c || '').trim().toLowerCase()] || (CATS.includes(c) ? c : 'Other');
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const realDate = s => { if (!DATE_RE.test(s)) return false; const [y, m, d] = s.split('-').map(Number); return d <= new Date(Date.UTC(y, m, 0)).getUTCDate(); };
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const toCents = v => { if (v == null || v === '') return 0; if (typeof v === 'number') return Math.round(v * 100); const n = Number(String(v).replace(/[^0-9.\-]/g, '')); return Number.isFinite(n) ? Math.round(n * 100) : 0; };
 const text = (v, n = 120) => String(v == null ? '' : v).trim().slice(0, n);
@@ -54,12 +59,12 @@ const enabled = () => meta.get('feature_bills', '0') === '1';
 const setEnabled = on => meta.set('feature_bills', on ? '1' : '0');
 
 const q = {
-  all: db.prepare('SELECT * FROM bills ORDER BY sort_order, due, name'),
+  all: db.prepare('SELECT * FROM bills ORDER BY due, name COLLATE NOCASE'),
   get: db.prepare('SELECT * FROM bills WHERE id = ?'),
-  upsert: db.prepare(`INSERT INTO bills (id, name, item, who, category, due, autopay, amount_cents, ends, balance_cents, status, note, sort_order)
-    VALUES (@id, @name, @item, @who, @category, @due, @autopay, @amount_cents, @ends, @balance_cents, @status, @note, @sort_order)
+  upsert: db.prepare(`INSERT INTO bills (id, name, item, who, category, due, autopay, amount_cents, ends, balance_cents, status, note, sort_order, starts)
+    VALUES (@id, @name, @item, @who, @category, @due, @autopay, @amount_cents, @ends, @balance_cents, @status, @note, @sort_order, @starts)
     ON CONFLICT(id) DO UPDATE SET name=excluded.name, item=excluded.item, who=excluded.who, category=excluded.category, due=excluded.due, autopay=excluded.autopay,
-      amount_cents=excluded.amount_cents, ends=excluded.ends, balance_cents=excluded.balance_cents, status=excluded.status, note=excluded.note, sort_order=excluded.sort_order, updated_at=datetime('now')`),
+      amount_cents=excluded.amount_cents, ends=excluded.ends, balance_cents=excluded.balance_cents, status=excluded.status, note=excluded.note, sort_order=excluded.sort_order, starts=excluded.starts, updated_at=datetime('now')`),
   del: db.prepare('DELETE FROM bills WHERE id = ?'),
   pays: db.prepare('SELECT * FROM bill_payments'),
   payGet: db.prepare('SELECT * FROM bill_payments WHERE month = ? AND bill_id = ?'),
@@ -70,7 +75,9 @@ const q = {
 
 function cleanBill(b, existing) {
   const name = text(b.name, 80); if (!name) throw new Error('Give the bill a name');
-  const due = parseInt(b.due, 10); if (!(due >= 1 && due <= 31)) throw new Error('Due day should be 1 to 31');
+  let starts = text(b.starts, 10);
+  if (starts && !realDate(starts)) throw new Error('Pick a real date for the first payment');
+  const due = parseInt(b.due, 10); if (!(due >= 1 && due <= 31)) throw new Error(existing ? 'Due day should be 1 to 31' : 'Pick the first payment date');
   let ends = text(b.ends, 7); if (ends && !MONTH_RE.test(ends)) ends = '';
   const balRaw = b.balance_cents !== undefined ? b.balance_cents : b.balance;
   return {
@@ -81,7 +88,7 @@ function cleanBill(b, existing) {
     amount_cents: Math.max(0, Number.isInteger(b.amount_cents) ? b.amount_cents : toCents(b.amount)),
     ends, balance_cents: (balRaw === null || balRaw === undefined || balRaw === '') ? null : Math.max(0, Number.isInteger(b.balance_cents) ? b.balance_cents : toCents(balRaw)),
     status: ['Active', 'Paid off', 'Paused'].includes(b.status) ? b.status : 'Active',
-    note: text(b.note, 300),
+    note: text(b.note, 300), starts,
     sort_order: Number.isInteger(b.sort_order) ? b.sort_order : existing ? existing.sort_order : q.maxOrder.get().n
   };
 }
@@ -93,6 +100,9 @@ function saveBill(body, id) {
   // A dollar value sent by the client replaces the stored cents, not the other way round
   if (body.amount !== undefined && body.amount_cents === undefined) delete merged.amount_cents;
   if (body.balance !== undefined && body.balance_cents === undefined) delete merged.balance_cents;
+  // A new or changed first payment date sets the monthly due day (the 31st falls on the last day of shorter months).
+  const first = text(body.starts, 10);
+  if (first && realDate(first) && (!existing || first !== existing.starts)) merged.due = Number(first.slice(8, 10));
   const bill = cleanBill(merged, existing);
   q.upsert.run(bill); bumpRev();
   return q.get.get(bill.id);
@@ -112,7 +122,7 @@ function getData() {
   const users = db.prepare('SELECT display_name FROM users ORDER BY id').all().map(u => u.display_name);
   const names = { Household: 'Household' }; for (const u of users) names[u] = u;
   const bills = {};
-  for (const b of q.all.all()) bills[b.id] = { id: b.id, name: b.name, item: b.item, who: b.who, category: b.category, due: b.due, autopay: b.autopay ? 'Yes' : 'No', amount: b.amount_cents / 100, amount_cents: b.amount_cents, ends: b.ends, balance: b.balance_cents == null ? null : b.balance_cents / 100, balance_cents: b.balance_cents, status: b.status, note: b.note, order: b.sort_order };
+  for (const b of q.all.all()) bills[b.id] = { id: b.id, name: b.name, item: b.item, who: b.who, category: b.category, due: b.due, autopay: b.autopay ? 'Yes' : 'No', amount: b.amount_cents / 100, amount_cents: b.amount_cents, ends: b.ends, balance: b.balance_cents == null ? null : b.balance_cents / 100, balance_cents: b.balance_cents, status: b.status, note: b.note, order: b.sort_order, starts: b.starts || '' };
   const months = {};
   for (const p of q.pays.all()) (months[p.month] = months[p.month] || {})[p.bill_id] = { amount: p.amount_cents / 100, amount_cents: p.amount_cents, by: p.paid_by, at: p.paid_at };
   return { bills, months, settings: { names }, users };
@@ -144,7 +154,7 @@ function importJson(data, { replace = false } = {}) {
 }
 function exportJson() {
   const d = getData();
-  const bills = {}; for (const [id, b] of Object.entries(d.bills)) bills[id] = { name: b.name, item: b.item, who: b.who, category: b.category, due: b.due, autopay: b.autopay, amount: b.amount, ends: b.ends, balance: b.balance, status: b.status, note: b.note, order: b.order };
+  const bills = {}; for (const [id, b] of Object.entries(d.bills)) bills[id] = { name: b.name, item: b.item, who: b.who, category: b.category, due: b.due, autopay: b.autopay, amount: b.amount, ends: b.ends, balance: b.balance, status: b.status, note: b.note, order: b.order, starts: b.starts };
   const months = {}; for (const [m, ps] of Object.entries(d.months)) { months[m] = {}; for (const [id, p] of Object.entries(ps)) months[m][id] = { amount: p.amount, by: p.by, at: p.at }; }
   return { rev: 1, settings: { names: d.settings.names }, bills, months, savedAt: new Date().toISOString().slice(0, 19) };
 }
